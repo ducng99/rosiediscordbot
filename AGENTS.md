@@ -19,7 +19,7 @@ There are no tests, no lint script, and no build step (Bun runs TypeScript direc
 
 ## What the bot does (request flow)
 
-Requests come in two ways: a **mention** (`@Rosie <idea>`, always 1 song) or the **`/song` slash command** (`prompt` required, `count` 1–10 optional — generates `count` different songs and queues them all). Both go through `runSongRequest` in `src/song-request.ts`.
+Requests come in two ways: a **mention** (`@Rosie <idea>`, always 1 song) or the **`/generate` slash command** (`prompt` required, `count` 1–10 optional — generates `count` different songs and queues them all). Both go through `runSongRequest` in `src/song-request.ts`.
 
 1. The requester **must be in a voice channel** or the request is rejected.
 2. `src/lyrics.ts` calls OpenAI with a strict JSON-schema response (`{ style, lyrics }`) — a system prompt teaches the style/section-tag format the ComfyUI music model expects.

@@ -56,7 +56,7 @@ If you use the self-hosted `comfy-api-proxy`, note that `127.0.0.1` inside the c
 ### Slash command
 
 ```
-/song prompt:a song about space cats count:5
+/generate prompt:a song about space cats count:5
 ```
 
 - `prompt` (required) — what the songs should be about
@@ -81,7 +81,7 @@ If you're in a voice channel when you tag it, the bot joins and plays the song t
 ## Project layout
 
 - `index.ts` — entry point
-- `src/bot.ts` — Discord client, `/song` slash command + mention handler, playback buttons
+- `src/bot.ts` — Discord client, `/generate` slash command + mention handler, playback buttons
 - `src/lyrics.ts` — OpenAI lyric generation
 - `src/comfy.ts` — ComfyUI workflow execution + output download (all jobs serialized one-at-a-time)
 - `src/song-request.ts` — shared generate-and-queue pipeline used by both the slash command and mentions

@@ -26,8 +26,8 @@ const client = new Client({
   partials: [Partials.Channel],
 });
 
-const songCommand = new SlashCommandBuilder()
-  .setName("song")
+const generateCommand = new SlashCommandBuilder()
+  .setName("generate")
   .setDescription("Generate song(s) from a prompt and queue them in your voice channel")
   .addStringOption((option) =>
     option
@@ -49,14 +49,14 @@ const songCommand = new SlashCommandBuilder()
 client.once(Events.ClientReady, (c) => {
   log.info(`Logged in as ${c.user.tag} (id: ${c.user.id})`);
   const register = config.discordGuildId
-    ? c.application.commands.set([songCommand], config.discordGuildId)
-    : c.application.commands.set([songCommand]);
+    ? c.application.commands.set([generateCommand], config.discordGuildId)
+    : c.application.commands.set([generateCommand]);
   register
     .then(() =>
       log.info(
         config.discordGuildId
-          ? `Registered /song in guild ${config.discordGuildId}`
-          : "Registered /song globally",
+          ? `Registered /generate in guild ${config.discordGuildId}`
+          : "Registered /generate globally",
       ),
     )
     .catch((e) => log.error("Slash command registration failed:", e));
@@ -116,9 +116,9 @@ client.on(Events.MessageCreate, async (message) => {
 
 client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isChatInputCommand()) {
-    if (interaction.commandName === "song") {
-      await handleSongCommand(interaction).catch((e) =>
-        log.error("Song command failed:", e),
+    if (interaction.commandName === "generate") {
+      await handleGenerateCommand(interaction).catch((e) =>
+        log.error("Generate command failed:", e),
       );
     }
     return;
@@ -160,14 +160,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
   await refreshControls(interaction, queue);
 });
 
-async function handleSongCommand(
+async function handleGenerateCommand(
   interaction: ChatInputCommandInteraction,
 ): Promise<void> {
   const idea = interaction.options.getString("prompt", true).trim();
   const count = interaction.options.getInteger("count") ?? 1;
 
   log.info(
-    `/song from ${interaction.user.tag} (${interaction.user.id}) in guild ${interaction.guildId}: "${idea}" x${count}`,
+    `/generate from ${interaction.user.tag} (${interaction.user.id}) in guild ${interaction.guildId}: "${idea}" x${count}`,
   );
 
   if (!idea) {
@@ -190,7 +190,7 @@ async function handleSongCommand(
   if (!voiceChannel) {
     log.warn(`User ${interaction.user.tag} is not in a voice channel`);
     await interaction.reply({
-      content: "Join a voice channel first, then run `/song`! 🎧",
+      content: "Join a voice channel first, then run `/generate`! 🎧",
       ephemeral: true,
     });
     return;
