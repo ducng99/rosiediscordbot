@@ -10,7 +10,9 @@ import {
 import { commandHandlers, registerCommands } from "./commands";
 import { config } from "./config";
 import { log } from "./logger";
-import { buildControls, getGuildQueue } from "./playback/queue";
+import { loopLabel, nextLoopMode } from "./playback/card";
+import { getGuildQueue } from "./playback/queue";
+import { editV2 } from "./ui/send";
 
 fs.mkdirSync(config.outputDir, { recursive: true });
 
@@ -64,24 +66,38 @@ client.on(Events.InteractionCreate, async (interaction) => {
       queue.stop();
       label = "⏹ Stopped";
       break;
+    case "rosie:loop": {
+      const next = nextLoopMode(queue.loopMode);
+      queue.setLoop(next);
+      label = `🔁 Loop set to **${loopLabel(next)}**.`;
+      break;
+    }
+    case "rosie:queue":
+      await interaction.reply({
+        content: queue.formatQueue().slice(0, 2000),
+        ephemeral: true,
+      });
+      return;
     default:
       return;
   }
 
   await interaction.reply({ content: label, ephemeral: true });
-  await refreshControls(interaction, queue);
+  await refreshNowPlaying(interaction, queue);
 });
 
-async function refreshControls(
+async function refreshNowPlaying(
   interaction: ButtonInteraction,
   queue: ReturnType<typeof getGuildQueue>,
 ): Promise<void> {
-  const message = interaction.message as Message;
+  const message = interaction.message as Message | undefined;
   if (!message) return;
+  const card = await queue.currentCard();
+  if (!card) return;
   try {
-    await message.edit({ components: [buildControls(queue.isPaused)] });
+    await editV2(message, card);
   } catch (e) {
-    log.debug("refreshControls: could not edit message:", e);
+    log.debug("refreshNowPlaying: could not edit message:", e);
   }
 }
 

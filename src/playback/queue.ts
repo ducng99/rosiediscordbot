@@ -11,18 +11,16 @@ import {
   type AudioResource,
   type VoiceConnection,
 } from "@discordjs/voice";
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  type Message,
-  type TextChannel,
-  type VoiceBasedChannel,
+import type {
+  ContainerBuilder,
+  Message,
+  TextChannel,
+  VoiceBasedChannel,
 } from "discord.js";
 import type { Readable } from "node:stream";
 import { config } from "../config";
 import { log } from "../logger";
-import { addedToQueueCard } from "./card";
+import { addedToQueueCard, nowPlayingCard } from "./card";
 import { sendV2 } from "../ui/send";
 import { openYoutubeStream, type YoutubeTrack } from "../youtube/extract";
 
@@ -62,23 +60,6 @@ const MAX_QUEUE_LISTED = 20;
 function describeTrack(track: QueuedTrack): string {
   const source = track.kind === "youtube" ? "YouTube" : "generated";
   return `**${track.title}** (${source}, <@${track.requesterId}>)`;
-}
-
-/** The control buttons attached to each "now playing" message. */
-export function buildControls(isPaused: boolean): ActionRowBuilder<ButtonBuilder> {
-  const toggle = new ButtonBuilder()
-    .setCustomId("rosie:toggle")
-    .setLabel(isPaused ? "▶ Resume" : "⏸ Pause")
-    .setStyle(isPaused ? ButtonStyle.Success : ButtonStyle.Secondary);
-  const skip = new ButtonBuilder()
-    .setCustomId("rosie:skip")
-    .setLabel("⏭ Skip")
-    .setStyle(ButtonStyle.Primary);
-  const stop = new ButtonBuilder()
-    .setCustomId("rosie:stop")
-    .setLabel("⏹ Stop")
-    .setStyle(ButtonStyle.Danger);
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(toggle, skip, stop);
 }
 
 /**
@@ -153,6 +134,14 @@ class GuildQueue {
   }
   get isPaused(): boolean {
     return this.player.state.status === AudioPlayerStatus.Paused;
+  }
+  /** The track playing right now, if any. */
+  get currentTrack(): QueuedTrack | undefined {
+    return this.current;
+  }
+  /** What `/loop` currently repeats. */
+  get loopMode(): LoopMode {
+    return this.loop;
   }
   get isConnected(): boolean {
     return (
@@ -282,18 +271,25 @@ class GuildQueue {
     const channel = this.textChannel;
     if (!channel) return;
     try {
-      const next = this.songs.length;
-      const label =
-        track.kind === "youtube"
-          ? `🎵 Now playing (YouTube): **${track.title}**`
-          : `🎵 Now playing: **${track.title}**`;
-      this.nowPlaying = await channel.send({
-        content: `${label}${next ? `\n📜 Up next: ${next} song(s) in queue` : ""}`,
-        components: [buildControls(this.isPaused)],
-      });
+      this.nowPlaying = await sendV2(channel, await this.buildNowPlayingCard());
     } catch (e) {
       log.error("announce failed:", e);
     }
+  }
+
+  /** Rebuild the "now playing" card from the current queue state. */
+  private async buildNowPlayingCard(): Promise<ContainerBuilder> {
+    const track = this.current!;
+    return nowPlayingCard(track, {
+      isPaused: this.isPaused,
+      loop: this.loop,
+    });
+  }
+
+  /** The current "now playing" card, or undefined when nothing is playing. */
+  async currentCard(): Promise<ContainerBuilder | undefined> {
+    if (!this.current) return undefined;
+    return this.buildNowPlayingCard();
   }
 
   /** Remove the current track's "now playing" message (ignore if already gone). */
@@ -391,17 +387,13 @@ class GuildQueue {
   /** Multi-line summary of the current track, the queue and the loop mode. */
   formatQueue(): string {
     const lines: string[] = [];
-    if (this.current) {
-      lines.push(`▶ **Now playing:** ${describeTrack(this.current)}`);
-    } else {
-      lines.push("⏹ Nothing playing.");
-    }
+
     if (this.songs.length === 0) {
       lines.push("📜 Queue is empty.");
     } else {
       lines.push(`📜 **Queue (${this.songs.length}):**`);
       this.songs.slice(0, MAX_QUEUE_LISTED).forEach((track, i) => {
-        lines.push(`**${i + 1}.** ${describeTrack(track)}`);
+        lines.push(`${i + 1}. ${describeTrack(track)}`);
       });
       const hidden = this.songs.length - MAX_QUEUE_LISTED;
       if (hidden > 0) lines.push(`…and ${hidden} more.`);
