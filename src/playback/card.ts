@@ -137,9 +137,8 @@ export async function nowPlayingCard(
     heading("🎵 Music Panel"),
     separator(),
     text(title),
-    text(`🎤 **Requested By**\n<@${track.requesterId}>`),
-    text(`⏱ **Music Duration**\n${duration ? formatDuration(duration) : "unknown"}`),
-    text(`🎼 **Music Author**\n${author}`),
+    text(`${duration ? formatDuration(duration) : "unknown"} • ${author}`),
+    text(`-# 🎤 Requested by: <@${track.requesterId}>`),
     buildControls(state.isPaused, state.loop),
   ).setAccentColor(ACCENT_COLOR);
 }
