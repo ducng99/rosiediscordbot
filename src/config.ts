@@ -39,6 +39,20 @@ export const config = {
     runTimeoutMs: Number(optional("COMFY_RUN_TIMEOUT_MS", "600000")),
   },
 
+  youtube: {
+    /** Path to the yt-dlp binary. */
+    ytdlpPath: optional("YTDLP_PATH", "yt-dlp")!,
+    /** JS runtime for yt-dlp (Node 22+). Empty string disables the flag. */
+    jsRuntime: optional("YTDLP_JS_RUNTIME", "node")!,
+    /** Optional cookies.txt export for age-restricted or bot-checked videos. */
+    cookiesFile: optional("YTDLP_COOKIES_FILE"),
+    /** Extra yt-dlp args, whitespace separated (no shell quoting). */
+    extraArgs: optional("YTDLP_EXTRA_ARGS", "")!,
+    maxDurationSec: Number(optional("YTDLP_MAX_DURATION_SEC", "900")),
+    resolveTimeoutMs: Number(optional("YTDLP_RESOLVE_TIMEOUT_MS", "60000")),
+    maxQueueSize: Number(optional("YTDLP_MAX_QUEUE", "25")),
+  },
+
   outputDir: path.resolve(optional("OUTPUT_DIR", "output") ?? "output"),
 
   /** How long to stay in the voice channel after the queue empties (minutes). */

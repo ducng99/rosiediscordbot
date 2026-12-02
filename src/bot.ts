@@ -10,8 +10,9 @@ import {
   type Message,
 } from "discord.js";
 import { config } from "./config";
-import { buildControls, getGuildQueue } from "./queue";
+import { buildControls, getGuildQueue, type LoopMode } from "./queue";
 import { MAX_SONGS_PER_REQUEST, runSongRequest } from "./song-request";
+import { runYoutubeRequest } from "./youtube-request";
 import { log } from "./logger";
 
 fs.mkdirSync(config.outputDir, { recursive: true });
@@ -19,8 +20,6 @@ fs.mkdirSync(config.outputDir, { recursive: true });
 const client = new Client({
   intents: [
     GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.MessageContent,
     GatewayIntentBits.GuildVoiceStates,
   ],
   partials: [Partials.Channel],
@@ -46,81 +45,113 @@ const generateCommand = new SlashCommandBuilder()
   )
   .toJSON();
 
+const playCommand = new SlashCommandBuilder()
+  .setName("play")
+  .setDescription("Play a YouTube video or search result in your voice channel")
+  .addStringOption((option) =>
+    option
+      .setName("query")
+      .setDescription("YouTube URL or search terms")
+      .setRequired(true),
+  )
+  .toJSON();
+
+const pauseCommand = new SlashCommandBuilder()
+  .setName("pause")
+  .setDescription("Pause the current song")
+  .toJSON();
+
+const resumeCommand = new SlashCommandBuilder()
+  .setName("resume")
+  .setDescription("Resume the paused song")
+  .toJSON();
+
+const skipCommand = new SlashCommandBuilder()
+  .setName("skip")
+  .setDescription("Skip the current song")
+  .toJSON();
+
+const stopCommand = new SlashCommandBuilder()
+  .setName("stop")
+  .setDescription("Stop playback, clear the queue and leave the voice channel")
+  .toJSON();
+
+const loopCommand = new SlashCommandBuilder()
+  .setName("loop")
+  .setDescription("Set the loop mode for this server's queue")
+  .addStringOption((option) =>
+    option
+      .setName("mode")
+      .setDescription("What to repeat when the queue runs out")
+      .setRequired(true)
+      .addChoices(
+        { name: "Off", value: "off" },
+        { name: "Current song", value: "track" },
+        { name: "Whole queue", value: "queue" },
+      ),
+  )
+  .toJSON();
+
+const queueCommand = new SlashCommandBuilder()
+  .setName("queue")
+  .setDescription("Show the current song and what is queued next")
+  .toJSON();
+
+const removeCommand = new SlashCommandBuilder()
+  .setName("remove")
+  .setDescription("Remove a queued song by position, or clear the whole queue")
+  .addIntegerOption((option) =>
+    option
+      .setName("position")
+      .setDescription("Position in the queue, as shown by /queue")
+      .setMinValue(1),
+  )
+  .addBooleanOption((option) =>
+    option
+      .setName("all")
+      .setDescription("Remove every queued song instead of a single one"),
+  )
+  .toJSON();
+
+const commands = [
+  generateCommand,
+  playCommand,
+  pauseCommand,
+  resumeCommand,
+  skipCommand,
+  stopCommand,
+  loopCommand,
+  queueCommand,
+  removeCommand,
+];
+
+const commandNames = commands
+  .map((command) => `/${command.name}`)
+  .join(", ");
+
 client.once(Events.ClientReady, (c) => {
   log.info(`Logged in as ${c.user.tag} (id: ${c.user.id})`);
   const register = config.discordGuildId
-    ? c.application.commands.set([generateCommand], config.discordGuildId)
-    : c.application.commands.set([generateCommand]);
+    ? c.application.commands.set(commands, config.discordGuildId)
+    : c.application.commands.set(commands);
   register
     .then(() =>
       log.info(
         config.discordGuildId
-          ? `Registered /generate in guild ${config.discordGuildId}`
-          : "Registered /generate globally",
+          ? `Registered ${commandNames} in guild ${config.discordGuildId}`
+          : `Registered ${commandNames} globally`,
       ),
     )
     .catch((e) => log.error("Slash command registration failed:", e));
 });
 
-client.on(Events.MessageCreate, async (message) => {
-  if (message.author.bot) return;
-  if (!client.user) return;
-  // Check the raw content for an explicit tag: Discord also adds the
-  // replied-to user to `mentions` on replies, which would make every reply
-  // to a bot message trigger a song request.
-  const tagPattern = new RegExp(`<@!?${client.user.id}>`);
-  if (!tagPattern.test(message.content)) return;
-
-  const idea = message.content
-    .replace(new RegExp(`<@!?${client.user!.id}>`, "g"), "")
-    .trim();
-
-  log.info(
-    `Mention from ${message.author.tag} (${message.author.id}) in guild ${message.guildId} #${message.channelId}: "${idea}"`,
-  );
-
-  if (!idea) {
-    await message.reply("Tag me with an idea, e.g. `@Rosie a song about space cats`");
-    return;
-  }
-
-  const member = message.member;
-  const voiceChannel = member?.voice?.channel;
-  if (!voiceChannel) {
-    log.warn(`User ${message.author.tag} is not in a voice channel`);
-    await message.reply("Join a voice channel first, then tag me! 🎧");
-    return;
-  }
-
-  const queue = getGuildQueue(message.guildId!);
-  const status = await message.reply(
-    `🎶 Queued **${idea}** — position #${queue.size + 1}. Writing lyrics...`,
-  );
-
-  await runSongRequest({
-    idea,
-    count: 1,
-    requesterId: message.author.id,
-    voiceChannel,
-    textChannel: message.channel as never,
-    onStatus: (content) => status.edit({ content }),
-    // Discord replaces the attachment list on edit — pass the existing
-    // attachments as the keep-list or they're dropped.
-    onFile: (file) =>
-      status.edit({
-        files: [file],
-        attachments: [...status.attachments.values()],
-      }),
-  });
-});
-
 client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isChatInputCommand()) {
-    if (interaction.commandName === "generate") {
-      await handleGenerateCommand(interaction).catch((e) =>
-        log.error("Generate command failed:", e),
-      );
-    }
+    const handler = commandHandlers[interaction.commandName];
+    if (!handler) return;
+    await handler(interaction).catch((e) =>
+      log.error(`/${interaction.commandName} command failed:`, e),
+    );
     return;
   }
 
@@ -232,6 +263,203 @@ async function handleGenerateCommand(
         : `🎉 All done — ${generated} songs queued for **${idea}**!`,
     });
   }
+}
+
+async function handlePlayCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  const query = interaction.options.getString("query", true).trim();
+
+  log.info(
+    `/play from ${interaction.user.tag} (${interaction.user.id}) in guild ${interaction.guildId}: "${query}"`,
+  );
+
+  if (!query) {
+    await interaction.reply({
+      content: "Give me a YouTube URL or some search terms! 🎶",
+      ephemeral: true,
+    });
+    return;
+  }
+
+  if (!interaction.inCachedGuild()) {
+    await interaction.reply({
+      content: "This only works inside a server.",
+      ephemeral: true,
+    });
+    return;
+  }
+
+  const voiceChannel = interaction.member.voice?.channel;
+  if (!voiceChannel) {
+    log.warn(`User ${interaction.user.tag} is not in a voice channel`);
+    await interaction.reply({
+      content: "Join a voice channel first, then run `/play`! 🎧",
+      ephemeral: true,
+    });
+    return;
+  }
+
+  await interaction.deferReply();
+  const statusMessage = await interaction.editReply({
+    content: `🔎 Searching YouTube for **${query}**...`,
+  });
+
+  await runYoutubeRequest({
+    input: query,
+    requesterId: interaction.user.id,
+    voiceChannel,
+    textChannel: interaction.channel as never,
+    onStatus: (content) => statusMessage.edit({ content }),
+  });
+}
+
+const commandHandlers: Record<
+  string,
+  (interaction: ChatInputCommandInteraction) => Promise<void>
+> = {
+  generate: handleGenerateCommand,
+  play: handlePlayCommand,
+  pause: handlePauseCommand,
+  resume: handleResumeCommand,
+  skip: handleSkipCommand,
+  stop: handleStopCommand,
+  loop: handleLoopCommand,
+  queue: handleQueueCommand,
+  remove: handleRemoveCommand,
+};
+
+/** Playback confirmations are only interesting to whoever ran the command. */
+async function replyControl(
+  interaction: ChatInputCommandInteraction,
+  content: string,
+): Promise<void> {
+  await interaction.reply({ content, ephemeral: true });
+}
+
+/** The guild's queue, or undefined after telling the user this is guild-only. */
+async function requireQueue(
+  interaction: ChatInputCommandInteraction,
+): Promise<ReturnType<typeof getGuildQueue> | undefined> {
+  if (!interaction.inCachedGuild()) {
+    await replyControl(interaction, "This only works inside a server.");
+    return undefined;
+  }
+  return getGuildQueue(interaction.guildId);
+}
+
+async function handlePauseCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  const queue = await requireQueue(interaction);
+  if (!queue) return;
+  if (queue.isPaused) {
+    await replyControl(interaction, "⏸ Already paused.");
+    return;
+  }
+  if (!queue.isPlaying) {
+    await replyControl(interaction, "⏹ Nothing is playing.");
+    return;
+  }
+  queue.pause();
+  await replyControl(interaction, "⏸ Paused.");
+}
+
+async function handleResumeCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  const queue = await requireQueue(interaction);
+  if (!queue) return;
+  if (queue.isPlaying) {
+    await replyControl(interaction, "▶ Already playing.");
+    return;
+  }
+  if (!queue.isPaused) {
+    await replyControl(interaction, "⏹ Nothing is paused.");
+    return;
+  }
+  queue.resume();
+  await replyControl(interaction, "▶ Resumed.");
+}
+
+async function handleSkipCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  const queue = await requireQueue(interaction);
+  if (!queue) return;
+  if (!queue.isPlaying && !queue.isPaused) {
+    await replyControl(interaction, "⏹ Nothing is playing.");
+    return;
+  }
+  queue.skip();
+  await replyControl(interaction, "⏭ Skipped.");
+}
+
+async function handleStopCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  const queue = await requireQueue(interaction);
+  if (!queue) return;
+  queue.stop();
+  await replyControl(interaction, "⏹ Stopped and left the voice channel.");
+}
+
+async function handleLoopCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  const queue = await requireQueue(interaction);
+  if (!queue) return;
+  const mode = interaction.options.getString("mode", true) as LoopMode;
+  queue.setLoop(mode);
+  const label =
+    mode === "track" ? "current song" : mode === "queue" ? "whole queue" : "off";
+  await replyControl(interaction, `🔁 Loop set to **${label}**.`);
+}
+
+async function handleQueueCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  const queue = await requireQueue(interaction);
+  if (!queue) return;
+  const content = queue.formatQueue();
+  await interaction.reply({ content: content.slice(0, 2000) });
+}
+
+async function handleRemoveCommand(
+  interaction: ChatInputCommandInteraction,
+): Promise<void> {
+  const queue = await requireQueue(interaction);
+  if (!queue) return;
+
+  if (interaction.options.getBoolean("all") ?? false) {
+    const removed = queue.clearQueued();
+    await replyControl(
+      interaction,
+      removed === 0
+        ? "📜 The queue is already empty."
+        : `🗑 Removed ${removed} queued song(s).`,
+    );
+    return;
+  }
+
+  const position = interaction.options.getInteger("position");
+  if (!position) {
+    await replyControl(
+      interaction,
+      "Give me a `position` (see `/queue`) or set `all` to true.",
+    );
+    return;
+  }
+
+  const removed = queue.removeAt(position);
+  if (!removed) {
+    await replyControl(
+      interaction,
+      `❌ No song at position ${position} — the queue holds ${queue.size} song(s).`,
+    );
+    return;
+  }
+  await replyControl(interaction, `🗑 Removed **${removed.title}**.`);
 }
 
 async function refreshControls(
