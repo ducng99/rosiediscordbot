@@ -31,11 +31,12 @@ Requests come in two ways: the **`/generate` slash command** (`prompt` required,
 
 - `/generate prompt [count]` — generate `count` songs and queue each one as it finishes
 - `/play query` — queue a YouTube URL or search result
-- `/pause`, `/resume`, `/skip` — playback control (ephemeral confirmations)
+- `/pause`, `/resume` — playback control (ephemeral confirmations)
+- `/skip` — skip the current song (public confirmation so the channel sees what happened)
 - `/stop` — clear the queue, reset loop to off, stop playback and disconnect
-- `/loop mode:<off|track|queue>` — repeat the current song or the whole queue once it runs out
+- `/loop mode:<off|track|queue>` — repeat the current song or the whole queue once it runs out (public confirmation)
 - `/queue` — public list of the current song, the numbered upcoming tracks and the loop mode
-- `/remove position:<n> [all:<bool>]` — drop the queue entry at that 1-based `/queue` position, or clear the queue
+- `/remove position:<n> [all:<bool>]` — drop the queue entry at that 1-based `/queue` position, or clear the queue (public confirmation on success, ephemeral error when the position is invalid)
 
 ## Architecture notes
 

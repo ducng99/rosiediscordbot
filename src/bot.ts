@@ -392,7 +392,7 @@ async function handleSkipCommand(
     return;
   }
   queue.skip();
-  await replyControl(interaction, "⏭ Skipped.");
+  await interaction.reply({ content: "⏭ Skipped." });
 }
 
 async function handleStopCommand(
@@ -413,7 +413,7 @@ async function handleLoopCommand(
   queue.setLoop(mode);
   const label =
     mode === "track" ? "current song" : mode === "queue" ? "whole queue" : "off";
-  await replyControl(interaction, `🔁 Loop set to **${label}**.`);
+  await interaction.reply({ content: `🔁 Loop set to **${label}**.` });
 }
 
 async function handleQueueCommand(
@@ -433,12 +433,11 @@ async function handleRemoveCommand(
 
   if (interaction.options.getBoolean("all") ?? false) {
     const removed = queue.clearQueued();
-    await replyControl(
-      interaction,
-      removed === 0
-        ? "📜 The queue is already empty."
-        : `🗑 Removed ${removed} queued song(s).`,
-    );
+    if (removed === 0) {
+      await replyControl(interaction, "📜 The queue is already empty.");
+      return;
+    }
+    await interaction.reply({ content: `🗑 Removed ${removed} queued song(s).` });
     return;
   }
 
@@ -459,7 +458,7 @@ async function handleRemoveCommand(
     );
     return;
   }
-  await replyControl(interaction, `🗑 Removed **${removed.title}**.`);
+  await interaction.reply({ content: `🗑 Removed **${removed.title}**.` });
 }
 
 async function refreshControls(
