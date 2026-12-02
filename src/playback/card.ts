@@ -134,11 +134,11 @@ export async function nowPlayingCard(
   const author =
     track.kind === "youtube" ? (track.youtube.uploader ?? "YouTube") : track.style;
   return container(
-    heading("🎵 Music Panel"),
+    heading(":cd: Music Panel"),
     separator(),
     text(title),
     text(`${duration ? formatDuration(duration) : "unknown"} • ${author}`),
-    text(`-# 🎤 Requested by: <@${track.requesterId}>`),
+    text(`-# :microphone: Requested by: <@${track.requesterId}>`),
     buildControls(state.isPaused, state.loop),
   ).setAccentColor(ACCENT_COLOR);
 }

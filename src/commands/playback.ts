@@ -83,15 +83,16 @@ export async function handlePauseCommand(
   const queue = await requireQueue(interaction);
   if (!queue) return;
   if (queue.isPaused) {
-    await replyControl(interaction, "⏸ Already paused.");
+    await replyControl(interaction, ":pause_button: Already paused.");
     return;
   }
   if (!queue.isPlaying) {
-    await replyControl(interaction, "⏹ Nothing is playing.");
+    await replyControl(interaction, ":stop_button: Nothing is playing.");
     return;
   }
+  await interaction.deferReply({ ephemeral: true });
   queue.pause();
-  await replyControl(interaction, "⏸ Paused.");
+  await interaction.deleteReply();
 }
 
 export async function handleResumeCommand(
@@ -100,15 +101,15 @@ export async function handleResumeCommand(
   const queue = await requireQueue(interaction);
   if (!queue) return;
   if (queue.isPlaying) {
-    await replyControl(interaction, "▶ Already playing.");
+    await replyControl(interaction, ":arrow_forward: Already playing.");
     return;
   }
   if (!queue.isPaused) {
-    await replyControl(interaction, "⏹ Nothing is paused.");
+    await replyControl(interaction, ":stop_button: Nothing is paused.");
     return;
   }
   queue.resume();
-  await replyControl(interaction, "▶ Resumed.");
+  await replyControl(interaction, ":arrow_forward: Resumed.");
 }
 
 export async function handleSkipCommand(
@@ -117,11 +118,11 @@ export async function handleSkipCommand(
   const queue = await requireQueue(interaction);
   if (!queue) return;
   if (!queue.isPlaying && !queue.isPaused) {
-    await replyControl(interaction, "⏹ Nothing is playing.");
+    await replyControl(interaction, ":stop_button: Nothing is playing.");
     return;
   }
   queue.skip();
-  await interaction.reply({ content: "⏭ Skipped." });
+  await interaction.reply({ content: ":track_next: Skipped." });
 }
 
 export async function handleStopCommand(
@@ -130,7 +131,7 @@ export async function handleStopCommand(
   const queue = await requireQueue(interaction);
   if (!queue) return;
   queue.stop();
-  await replyControl(interaction, "⏹ Stopped and left the voice channel.");
+  await replyControl(interaction, ":stop_button: Stopped and left the voice channel.");
 }
 
 export async function handleLoopCommand(
