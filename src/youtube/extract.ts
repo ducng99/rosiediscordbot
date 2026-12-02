@@ -30,10 +30,14 @@ export class YoutubeError extends Error {
 }
 
 const YOUTUBE_URL_RE =
-  /https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?[^\s]*v=[\w-]+|shorts\/[\w-]+|live\/[\w-]+)|youtu\.be\/[\w-]+)[^\s]*/i;
+  /(?<![\w.-])(?:https?:\/\/)?(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?[^\s]*v=[\w-]+|shorts\/[\w-]+|live\/[\w-]+)|youtu\.be\/[\w-]+)[^\s]*/i;
 
+/** Returns the link found in `text`, normalized to an absolute URL. */
 export function extractYoutubeUrl(text: string): string | undefined {
-  return YOUTUBE_URL_RE.exec(text)?.[0];
+  const match = YOUTUBE_URL_RE.exec(text);
+  if (!match) return undefined;
+  const url = match[0];
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
 /** `3m 39s` / `1h 02m 09s` style duration used in messages and cards. */
