@@ -3,8 +3,8 @@ import path from "node:path";
 import type { TextChannel, VoiceBasedChannel } from "discord.js";
 import { generateSong } from "./comfy";
 import { generateLyrics } from "./lyrics";
-import { getGuildQueue, type QueuedTrack } from "./queue";
-import { log } from "./logger";
+import { getGuildQueue, type QueuedTrack } from "../playback/queue";
+import { log } from "../logger";
 
 /** Discord's upload limit for bots on non-boosted servers. */
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
@@ -80,6 +80,8 @@ export async function runSongRequest(
         idea,
         requesterId,
       };
+      const position = queue.size + 1;
+      await queue.announceAdded(song, position);
       await queue.enqueue(song, voiceChannel, textChannel);
       generated++;
 

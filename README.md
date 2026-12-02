@@ -104,11 +104,15 @@ Every command also works from the buttons on the now-playing message.
 ## Project layout
 
 - `index.ts` — entry point
-- `src/bot.ts` — Discord client, slash commands, playback buttons
-- `src/lyrics.ts` — OpenAI lyric generation
-- `src/comfy.ts` — ComfyUI workflow execution + output download (all jobs serialized one-at-a-time)
-- `src/song-request.ts` — shared generate-and-queue pipeline used by the slash commands
-- `src/youtube.ts` — yt-dlp resolution + audio streaming
-- `src/youtube-request.ts` — YouTube resolve-and-queue pipeline
-- `src/queue.ts` — per-guild queue + voice-channel playback (`@discordjs/voice`)
+- `src/bot.ts` — Discord client: slash command dispatch, playback buttons
+- `src/commands/` — one file per command family (`generate.ts`, `play.ts`, `playback.ts`), wired up in `index.ts`
+- `src/playback/queue.ts` — per-guild queue + voice-channel playback (`@discordjs/voice`)
+- `src/playback/card.ts` — Components V2 cards for playback messages
+- `src/songs/lyrics.ts` — OpenAI lyric generation
+- `src/songs/comfy.ts` — ComfyUI workflow execution + output download (all jobs serialized one-at-a-time)
+- `src/songs/request.ts` — shared generate-and-queue pipeline used by the slash commands
+- `src/youtube/extract.ts` — yt-dlp resolution + audio streaming
+- `src/youtube/request.ts` — YouTube resolve-and-queue pipeline
+- `src/ui/components.ts` — reusable Components V2 builders
+- `src/ui/send.ts` — V2 send/reply/edit helpers (sets the `IsComponentsV2` flag)
 - `src/config.ts` — env configuration

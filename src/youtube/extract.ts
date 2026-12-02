@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
-import { config } from "./config";
-import { log } from "./logger";
+import { config } from "../config";
+import { log } from "../logger";
 
 export interface YoutubeTrack {
   videoId: string;
@@ -34,6 +34,18 @@ const YOUTUBE_URL_RE =
 
 export function extractYoutubeUrl(text: string): string | undefined {
   return YOUTUBE_URL_RE.exec(text)?.[0];
+}
+
+/** `3m 39s` / `1h 02m 09s` style duration used in messages and cards. */
+export function formatDuration(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.round(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  if (hours > 0) {
+    return `${hours}h ${String(minutes).padStart(2, "0")}m ${String(rest).padStart(2, "0")}s`;
+  }
+  return `${minutes}m ${String(rest).padStart(2, "0")}s`;
 }
 
 interface YtDlpEntry {

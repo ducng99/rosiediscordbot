@@ -1,6 +1,6 @@
 import OpenAI from "openai";
-import { config } from "./config";
-import { log } from "./logger";
+import { config } from "../config";
+import { log } from "../logger";
 
 const openai = new OpenAI({
   apiKey: config.openaiApiKey,

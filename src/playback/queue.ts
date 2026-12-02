@@ -20,9 +20,11 @@ import {
   type VoiceBasedChannel,
 } from "discord.js";
 import type { Readable } from "node:stream";
-import { config } from "./config";
-import { log } from "./logger";
-import { openYoutubeStream, type YoutubeTrack } from "./youtube";
+import { config } from "../config";
+import { log } from "../logger";
+import { addedToQueueCard } from "./card";
+import { sendV2 } from "../ui/send";
+import { openYoutubeStream, type YoutubeTrack } from "../youtube/extract";
 
 export interface GeneratedTrack {
   kind: "generated";
@@ -179,6 +181,17 @@ class GuildQueue {
     if (this.player.state.status === AudioPlayerStatus.Idle) {
       log.debug(`Player idle - starting playback immediately`);
       void this.playNext().catch((e) => log.error("playNext failed:", e));
+    }
+  }
+
+  /** Post the "added to queue" card for a track at 1-based `position`. */
+  async announceAdded(track: QueuedTrack, position: number): Promise<void> {
+    const channel = this.textChannel;
+    if (!channel) return;
+    try {
+      await sendV2(channel, addedToQueueCard(track, position));
+    } catch (e) {
+      log.error("announceAdded failed:", e);
     }
   }
 

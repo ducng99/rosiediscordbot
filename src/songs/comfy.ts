@@ -1,7 +1,7 @@
 import path from "node:path";
 import { Comfy } from "@comfyorg/sdk";
-import { config } from "./config";
-import { log } from "./logger";
+import { config } from "../config";
+import { log } from "../logger";
 
 log.info(
   `ComfyUI client ready — baseUrl: ${config.comfy.baseUrl ?? "Comfy Cloud"}, workflow: ${config.comfy.workflowPath}`,
