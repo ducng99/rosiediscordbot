@@ -24,7 +24,6 @@ export async function runYoutubeRequest(
   const queue = getGuildQueue(textChannel.guild.id);
 
   try {
-    await onStatus(`🔎 Searching YouTube for **${input}**...`);
     const track = await resolveYoutube(input);
 
     if (queue.size >= config.youtube.maxQueueSize) {

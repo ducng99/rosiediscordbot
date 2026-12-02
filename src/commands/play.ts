@@ -49,15 +49,12 @@ export async function handlePlayCommand(
   }
 
   await interaction.deferReply();
-  const statusMessage = await interaction.editReply({
-    content: `🔎 Searching YouTube for **${query}**...`,
-  });
 
   await runYoutubeRequest({
     input: query,
     requesterId: interaction.user.id,
     voiceChannel,
     textChannel: interaction.channel as never,
-    onStatus: (content) => statusMessage.edit({ content }),
+    onStatus: (content) => interaction.editReply({ content }),
   });
 }

@@ -59,11 +59,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       break;
     case "rosie:skip":
-      queue.skip();
+      await queue.skip();
       label = "⏭ Skipped";
       break;
     case "rosie:stop":
-      queue.stop();
+      await queue.stop();
       label = "⏹ Stopped";
       break;
     case "rosie:loop": {

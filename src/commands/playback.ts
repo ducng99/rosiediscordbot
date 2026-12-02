@@ -121,7 +121,7 @@ export async function handleSkipCommand(
     await replyControl(interaction, ":stop_button: Nothing is playing.");
     return;
   }
-  queue.skip();
+  await queue.skip();
   await interaction.reply({ content: ":track_next: Skipped." });
 }
 
@@ -130,8 +130,9 @@ export async function handleStopCommand(
 ): Promise<void> {
   const queue = await requireQueue(interaction);
   if (!queue) return;
-  queue.stop();
-  await replyControl(interaction, ":stop_button: Stopped and left the voice channel.");
+  await interaction.deferReply({ ephemeral: true });
+  await queue.stop();
+  await interaction.deleteReply();
 }
 
 export async function handleLoopCommand(

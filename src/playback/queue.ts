@@ -86,6 +86,8 @@ class GuildQueue {
   private loop: LoopMode = "off";
   /** Tracks already started, kept so `loop: "queue"` can requeue them. */
   private played: QueuedTrack[] = [];
+  /** The advance the Idle handler is running right now, awaited by skip(). */
+  private idleAdvance: Promise<void> = Promise.resolve();
 
   constructor() {
     this.player = createAudioPlayer({
@@ -100,30 +102,34 @@ class GuildQueue {
     });
     this.player.on(AudioPlayerStatus.Idle, () => {
       this.endCurrentStream();
-      if (this.stopped) return;
-      this.consecutiveFailures = this.currentErrored
-        ? this.consecutiveFailures + 1
-        : 0;
-      this.currentErrored = false;
-      const finished = this.current;
-      this.current = undefined;
-      void this.deleteNowPlayingMessage();
-
-      if (this.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-        log.error(`${this.consecutiveFailures} tracks failed in a row - stopping`);
-        this.stop();
-        return;
-      }
-      if (finished && this.loop === "track") {
-        log.debug(`Looping current track "${finished.title}"`);
-        void this.startTrack(finished).catch((e) =>
-          log.error("startTrack failed:", e),
-        );
-        return;
-      }
-      log.debug(`Player idle - auto-advancing`);
-      void this.playNext().catch((e) => log.error("playNext failed:", e));
+      this.idleAdvance = this.advanceAfterTrackEnds();
+      this.idleAdvance.catch((e) => log.error("Advance after track failed:", e));
     });
+  }
+
+  /** Runs on every Idle event: move to the next track, loop it, or stop. */
+  private async advanceAfterTrackEnds(): Promise<void> {
+    if (this.stopped) return;
+    this.consecutiveFailures = this.currentErrored
+      ? this.consecutiveFailures + 1
+      : 0;
+    this.currentErrored = false;
+    const finished = this.current;
+    this.current = undefined;
+    await this.deleteNowPlayingMessage();
+
+    if (this.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+      log.error(`${this.consecutiveFailures} tracks failed in a row - stopping`);
+      await this.stop();
+      return;
+    }
+    if (finished && this.loop === "track") {
+      log.debug(`Looping current track "${finished.title}"`);
+      await this.startTrack(finished);
+      return;
+    }
+    log.debug(`Player idle - auto-advancing`);
+    await this.playNext();
   }
 
   get size(): number {
@@ -169,7 +175,7 @@ class GuildQueue {
     }
     if (this.player.state.status === AudioPlayerStatus.Idle) {
       log.debug(`Player idle - starting playback immediately`);
-      void this.playNext().catch((e) => log.error("playNext failed:", e));
+      this.playNext().catch((e) => log.error("playNext failed:", e));
     }
   }
 
@@ -242,7 +248,7 @@ class GuildQueue {
       this.consecutiveFailures++;
       if (this.consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
         log.error(`${this.consecutiveFailures} tracks failed in a row - stopping`);
-        this.stop();
+        await this.stop();
         return;
       }
       await this.playNext();
@@ -337,13 +343,13 @@ class GuildQueue {
   }
 
   /** Halt the current track and move to the next (if any). */
-  skip(): void {
-    if (this.player.state.status !== AudioPlayerStatus.Idle) {
-      log.info(`Skipping current track`);
-      this.currentErrored = false;
-      this.endCurrentStream();
-      this.player.stop(true); // triggers Idle -> playNext
-    }
+  async skip(): Promise<void> {
+    if (this.player.state.status === AudioPlayerStatus.Idle) return;
+    log.info(`Skipping current track`);
+    this.currentErrored = false;
+    this.endCurrentStream();
+    this.player.stop(true); // triggers Idle -> advanceAfterTrackEnds
+    await this.idleAdvance;
   }
 
   pause(): void {
@@ -409,7 +415,7 @@ class GuildQueue {
   }
 
   /** Clear the queue, stop playback, and leave the voice channel. */
-  stop(): void {
+  async stop(): Promise<void> {
     log.info(`Stopping - clearing ${this.songs.length} queued track(s)`);
     this.stopped = true;
     this.songs = [];
@@ -422,7 +428,7 @@ class GuildQueue {
     if (this.player.state.status !== AudioPlayerStatus.Idle) {
       this.player.stop(true);
     }
-    void this.deleteNowPlayingMessage();
+    await this.deleteNowPlayingMessage();
     this.disconnect();
   }
 
