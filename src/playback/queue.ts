@@ -179,12 +179,21 @@ class GuildQueue {
     }
   }
 
-  /** Post the "added to queue" card for a track at 1-based `position`. */
-  async announceAdded(track: QueuedTrack, position: number): Promise<void> {
+  /**
+   * Post the "added to queue" card for a track at 1-based `position`.
+   * `post` overrides the send - used to turn an interaction reply into the card.
+   */
+  async announceAdded(
+    track: QueuedTrack,
+    position: number,
+    post?: (card: ContainerBuilder) => Promise<unknown>,
+  ): Promise<void> {
     const channel = this.textChannel;
-    if (!channel) return;
+    if (!post && !channel) return;
     try {
-      await sendV2(channel, addedToQueueCard(track, position));
+      const card = addedToQueueCard(track, position);
+      if (post) await post(card);
+      else await sendV2(channel!, card);
     } catch (e) {
       log.error("announceAdded failed:", e);
     }

@@ -50,6 +50,14 @@ export function replyV2(
   });
 }
 
+/** Replace a deferred interaction reply with a V2 message. */
+export function editReplyV2(
+  interaction: RepliableInteraction,
+  ...containers: ContainerBuilder[]
+): Promise<Message> {
+  return interaction.editReply(v2Options(...containers));
+}
+
 /** Reply to an interaction with a V2 message only the caller can see. */
 export function replyEphemeralV2(
   interaction: RepliableInteraction,

@@ -1,7 +1,7 @@
-import type { TextChannel, VoiceBasedChannel } from "discord.js";
+import type { ContainerBuilder, TextChannel, VoiceBasedChannel } from "discord.js";
 import { config } from "../config";
 import { getGuildQueue, type QueuedTrack } from "../playback/queue";
-import { formatDuration, resolveYoutube, YoutubeError } from "./extract";
+import { resolveYoutube, YoutubeError } from "./extract";
 import { log } from "../logger";
 
 export interface YoutubeRequestOptions {
@@ -11,6 +11,8 @@ export interface YoutubeRequestOptions {
   textChannel: TextChannel;
   /** Publish a progress update to the user. */
   onStatus(content: string): Promise<unknown>;
+  /** Deliver the "added to queue" card - replaces the channel message. */
+  onCard(card: ContainerBuilder): Promise<unknown>;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface YoutubeRequestOptions {
 export async function runYoutubeRequest(
   opts: YoutubeRequestOptions,
 ): Promise<void> {
-  const { input, requesterId, voiceChannel, textChannel, onStatus } = opts;
+  const { input, requesterId, voiceChannel, textChannel, onStatus, onCard } = opts;
   const queue = getGuildQueue(textChannel.guild.id);
 
   try {
@@ -40,14 +42,11 @@ export async function runYoutubeRequest(
       title: track.title,
       requesterId,
     };
-    await queue.announceAdded(queued, position);
+    await queue.announceAdded(queued, position, onCard);
     await queue.enqueue(queued, voiceChannel, textChannel);
 
     log.info(
       `YouTube track queued - title: "${track.title}", video: ${track.videoId}, duration: ${track.durationSec}s, position: ${position}`,
-    );
-    await onStatus(
-      `🎶 Queued **${track.title}** (${formatDuration(track.durationSec)}) - position #${position}.`,
     );
   } catch (error) {
     const message =

@@ -1,6 +1,7 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 import { log } from "../logger";
 import { runYoutubeRequest } from "../youtube/request";
+import { editReplyV2 } from "../ui/send";
 
 export const playCommand = new SlashCommandBuilder()
   .setName("play")
@@ -56,5 +57,6 @@ export async function handlePlayCommand(
     voiceChannel,
     textChannel: interaction.channel as never,
     onStatus: (content) => interaction.editReply({ content }),
+    onCard: (card) => editReplyV2(interaction, card),
   });
 }
