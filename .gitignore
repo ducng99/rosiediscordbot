@@ -33,7 +33,3 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 
-# generated songs
-output/
-# your ComfyUI workflow (contains node ids specific to you)
-workflow.json

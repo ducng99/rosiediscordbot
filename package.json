@@ -14,10 +14,8 @@
     "typescript": "^6.0.3"
   },
   "dependencies": {
-    "@comfyorg/sdk": "^0.6.0",
     "@discordjs/voice": "^0.19.2",
     "discord.js": "^14.28.1",
-    "openai": "^7.68.0",
     "sodium-native": "^5.2.2"
   }
 }

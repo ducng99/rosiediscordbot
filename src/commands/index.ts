@@ -1,7 +1,6 @@
 import type { ChatInputCommandInteraction, Client } from "discord.js";
 import { config } from "../config";
 import { log } from "../logger";
-import { generateCommand, handleGenerateCommand } from "./generate";
 import { playCommand, handlePlayCommand } from "./play";
 import {
   handleLoopCommand,
@@ -22,7 +21,6 @@ import {
 
 /** Every command the bot exposes. */
 export const commands = [
-  generateCommand,
   playCommand,
   pauseCommand,
   resumeCommand,
@@ -39,7 +37,6 @@ export const commandHandlers: Record<
   string,
   (interaction: ChatInputCommandInteraction) => Promise<void>
 > = {
-  generate: handleGenerateCommand,
   play: handlePlayCommand,
   pause: handlePauseCommand,
   resume: handleResumeCommand,

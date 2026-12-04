@@ -189,9 +189,6 @@ export async function handleRemoveCommand(
     );
     return;
   }
-  const title =
-    removed.kind === "youtube"
-      ? `[${removed.title}](${removed.youtube.webpageUrl})`
-      : removed.title;
+  const title = `[${removed.title}](${removed.youtube.webpageUrl})`;
   await interaction.reply({ content: `🗑 Removed ${title}.` });
 }

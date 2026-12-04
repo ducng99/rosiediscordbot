@@ -43,13 +43,10 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.json index.ts ./
 COPY src ./src
 
-RUN mkdir -p /app/output \
-    && chown -R 1000:1000 /app
+RUN chown -R 1000:1000 /app
 
 USER bun
 
-ENV NODE_ENV=production \
-    OUTPUT_DIR=/app/output
-VOLUME /app/output
+ENV NODE_ENV=production
 
 CMD ["bun", "run", "index.ts"]

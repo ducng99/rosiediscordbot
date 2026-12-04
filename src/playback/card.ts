@@ -7,7 +7,6 @@ import {
 import type { LoopMode, QueuedTrack } from "./queue";
 import { container, heading, separator, text } from "../ui/components";
 import { formatDuration } from "../youtube/extract";
-import { log } from "../logger";
 
 /** Accent colour of the playback cards. */
 const ACCENT_COLOR = 0x57f287;
@@ -27,10 +26,7 @@ export function loopLabel(mode: LoopMode): string {
 }
 
 function trackLine(track: QueuedTrack): string {
-  if (track.kind === "youtube") {
-    return `[${track.title}](${track.youtube.webpageUrl}) · ${formatDuration(track.youtube.durationSec)}`;
-  }
-  return `**${track.title}** · AI generated`;
+  return `[${track.title}](${track.youtube.webpageUrl}) · ${formatDuration(track.youtube.durationSec)}`;
 }
 
 /** The card posted when a track joins the queue. */
@@ -76,46 +72,6 @@ export function buildControls(
   );
 }
 
-const durationCache = new Map<string, number | undefined>();
-
-/** Length of a local audio file in seconds, or undefined when ffprobe cannot read it. */
-async function probeDurationSec(filePath: string): Promise<number | undefined> {
-  if (durationCache.has(filePath)) return durationCache.get(filePath);
-  let seconds: number | undefined;
-  try {
-    const proc = Bun.spawn(
-      [
-        "ffprobe",
-        "-v",
-        "error",
-        "-show_entries",
-        "format=duration",
-        "-of",
-        "csv=p=0",
-        filePath,
-      ],
-      { stdout: "pipe", stderr: "ignore" },
-    );
-    const [stdout, code] = await Promise.all([
-      new Response(proc.stdout).text(),
-      proc.exited,
-    ]);
-    if (code === 0) {
-      const parsed = Number.parseFloat(stdout.trim());
-      if (Number.isFinite(parsed) && parsed > 0) seconds = parsed;
-    }
-  } catch (e) {
-    log.debug("ffprobe could not read the audio duration:", e);
-  }
-  durationCache.set(filePath, seconds);
-  return seconds;
-}
-
-async function trackDurationSec(track: QueuedTrack): Promise<number | undefined> {
-  if (track.kind === "youtube") return track.youtube.durationSec;
-  return probeDurationSec(track.filePath);
-}
-
 export interface NowPlayingState {
   isPaused: boolean;
   loop: LoopMode;
@@ -126,13 +82,9 @@ export async function nowPlayingCard(
   track: QueuedTrack,
   state: NowPlayingState,
 ): Promise<ContainerBuilder> {
-  const duration = await trackDurationSec(track);
-  const title =
-    track.kind === "youtube"
-      ? `[${track.title}](${track.youtube.webpageUrl})`
-      : `**${track.title}**`;
-  const author =
-    track.kind === "youtube" ? (track.youtube.uploader ?? "YouTube") : track.style;
+  const duration = track.youtube.durationSec;
+  const title = `[${track.title}](${track.youtube.webpageUrl})`;
+  const author = track.youtube.uploader ?? "YouTube";
   return container(
     heading(":cd: Music Panel"),
     separator(),

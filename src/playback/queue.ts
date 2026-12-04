@@ -24,25 +24,12 @@ import { addedToQueueCard, nowPlayingCard } from "./card";
 import { sendV2 } from "../ui/send";
 import { openYoutubeStream, type YoutubeTrack } from "../youtube/extract";
 
-export interface GeneratedTrack {
-  kind: "generated";
-  filePath: string;
-  jobId: string;
-  style: string;
-  /** LLM-generated song title, shown in messages and attachment names. */
-  title: string;
-  idea: string;
-  requesterId: string;
-}
-
-export interface YoutubeQueueTrack {
+export interface QueuedTrack {
   kind: "youtube";
   youtube: YoutubeTrack;
   title: string;
   requesterId: string;
 }
-
-export type QueuedTrack = GeneratedTrack | YoutubeQueueTrack;
 
 /** What `/loop` repeats once playback reaches the end of the queue. */
 export type LoopMode = "off" | "track" | "queue";
@@ -58,8 +45,7 @@ const MAX_CONSECUTIVE_FAILURES = 3;
 const MAX_QUEUE_LISTED = 20;
 
 function describeTrack(track: QueuedTrack): string {
-  const source = track.kind === "youtube" ? "YouTube" : "generated";
-  return `**${track.title}** (${source}, <@${track.requesterId}>)`;
+  return `**${track.title}** (<@${track.requesterId}>)`;
 }
 
 /**
@@ -167,7 +153,7 @@ class GuildQueue {
     this.clearDisconnectTimer();
     this.songs.push(track);
     log.info(
-      `Enqueued ${track.kind} track - title: "${track.title}", queue size: ${this.songs.length}, requester: ${track.requesterId}`,
+      `Enqueued track - title: "${track.title}", queue size: ${this.songs.length}, requester: ${track.requesterId}`,
     );
 
     if (!this.isConnected && voiceChannel) {
@@ -235,15 +221,9 @@ class GuildQueue {
 
   private async startTrack(track: QueuedTrack): Promise<void> {
     this.current = track;
-    if (track.kind === "generated") {
-      log.info(
-        `Now playing generated song - title: "${track.title}", idea: "${track.idea}", style: "${track.style}", job: ${track.jobId}, remaining: ${this.songs.length}`,
-      );
-    } else {
-      log.info(
-        `Now playing YouTube track - title: "${track.title}", video: ${track.youtube.videoId}, remaining: ${this.songs.length}`,
-      );
-    }
+    log.info(
+      `Now playing YouTube track - title: "${track.title}", video: ${track.youtube.videoId}, remaining: ${this.songs.length}`,
+    );
 
     try {
       const resource = this.createResource(track);
@@ -274,9 +254,6 @@ class GuildQueue {
   }
 
   private createResource(track: QueuedTrack): AudioResource {
-    if (track.kind === "generated") {
-      return createAudioResource(track.filePath);
-    }
     const handle = openYoutubeStream(track.youtube);
     this.currentStream = handle;
     return createAudioResource(handle.stream, { inputType: StreamType.Arbitrary });

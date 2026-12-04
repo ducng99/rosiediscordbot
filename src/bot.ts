@@ -1,4 +1,3 @@
-import fs from "node:fs";
 import {
   Client,
   Events,
@@ -13,8 +12,6 @@ import { log } from "./logger";
 import { loopLabel, nextLoopMode } from "./playback/card";
 import { getGuildQueue } from "./playback/queue";
 import { editV2 } from "./ui/send";
-
-fs.mkdirSync(config.outputDir, { recursive: true });
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates],
